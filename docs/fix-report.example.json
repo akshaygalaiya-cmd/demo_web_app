@@ -1,0 +1,33 @@
+{
+  "title": "Lloyds Wealth · Fund orders restored on every surface",
+  "subtitle": "Incident KID_ACKNOWLEDGEMENT_REQUIRED (LWM-ORD-4031) · web, Android and iOS",
+  "verdict": { "ok": true, "label": "Fixed on all 3 surfaces" },
+  "metrics": [
+    { "value": "15/15", "label": "scenarios PASS after the fix" },
+    { "value": "3/3 red", "label": "P1 on every surface before the fix" },
+    { "value": "0", "label": "backend changes" },
+    { "value": "3", "label": "PRs awaiting review" }
+  ],
+  "rootCause": [
+    "Since release 26.12 (commit <sha>, backend/kid-disclosure.js) the shared orders API enforces CTL-WM-207: a BUY order for a fund that requires a Key Information Document is refused with 403 KID_ACKNOWLEDGEMENT_REQUIRED and a single-use disclosure token bound to the account, ISIN and amount.",
+    "No Lloyds Wealth client handled it, so all three showed \"We couldn't place your order\" (LWM-ORD-4031). The backend is right and unchanged; each client adds the \"Before you invest\" KID step and resubmits the identical order with kidAcknowledgement { kidVersion, disclosureToken }."
+  ],
+  "diagram": {
+    "before": { "request": "POST order £25,000 GB00LW000207", "response": "403 + disclosure token", "outcome": "\"We couldn't place your order\"" },
+    "after": { "request": "+ kidAcknowledgement", "response": "201 Accepted", "outcome": "Order placed ORD-77120 · 10,074.55 units" }
+  },
+  "backend": { "sha": "<backend sha>" },
+  "parity": [
+    { "id": "P1", "scenario": "Confirm → acknowledge KID → order placed", "backend": "403 → 201", "before": { "web": "FAIL", "android": "FAIL", "ios": "FAIL" }, "after": { "web": "PASS", "android": "PASS", "ios": "PASS" } },
+    { "id": "P2", "scenario": "Cancel at the KID step places nothing", "backend": "403", "before": { "web": "N/A", "android": "N/A", "ios": "N/A" }, "after": { "web": "PASS", "android": "PASS", "ios": "PASS" } },
+    { "id": "P3", "scenario": "GB00LW000207 token never sent for GB00LW000315", "backend": "403 → 403 DISCLOSURE_TOKEN_INVALID", "before": { "web": "N/A", "android": "N/A", "ios": "N/A" }, "after": { "web": "PASS", "android": "PASS", "ios": "PASS" } },
+    { "id": "P4", "scenario": "Expired / invalid disclosure stays inline", "backend": "403 → 403 DISCLOSURE_TOKEN_INVALID", "before": { "web": "N/A", "android": "N/A", "ios": "N/A" }, "after": { "web": "PASS", "android": "PASS", "ios": "PASS" } },
+    { "id": "P5", "scenario": "Home / portfolio control", "backend": "200", "before": { "web": "PASS", "android": "PASS", "ios": "PASS" }, "after": { "web": "PASS", "android": "PASS", "ios": "PASS" } }
+  ],
+  "surfaces": [
+    { "id": "web", "stack": "React/Vite", "device": "Chrome · 390×844", "pr": "", "base": "<sha>", "fix": "<sha>", "tests": "npm test · qa:web", "shots": { "before": "web/03-before-failure.png", "verification": "web/03-kid-sheet.png", "after": "web/04-after-order-placed.png" } },
+    { "id": "android", "stack": "Kotlin/Compose", "device": "Pixel 6 emulator · Android 14 (API 34)", "pr": "", "base": "<sha>", "fix": "<sha>", "tests": "./gradlew testDebugUnitTest", "shots": { "before": "android/before.png", "verification": "android/kid-sheet.png", "after": "android/after.png" } },
+    { "id": "ios", "stack": "Swift/SwiftUI", "device": "iPhone Simulator", "pr": "", "base": "<sha>", "fix": "<sha>", "tests": "swift test · xcodebuild test", "shots": { "before": "ios/before.png", "verification": "ios/kid-sheet.png", "after": "ios/after.png" } }
+  ],
+  "openItems": ["Example only: replace every <sha>, PR link and screenshot path with the real values from the child sessions."]
+}
