@@ -50,5 +50,5 @@ Do, in order:
 | Platform | Tests | Run without alerts | Screenshots |
 |---|---|---|---|
 | Web | `npm test` | `npm run build:web && npm start` → `http://127.0.0.1:4010/?reports=off` | `npm run qa:web -- --expect failure` (BASE) / `--expect success` (FIX) |
-| Android | `cd LloydsWealthApp && ./gradlew testDebugUnitTest` | `./gradlew installDebug -PlloydsDisableFailureReports=true` (API `http://10.0.2.2:4010`) | `scripts/qa-android.sh` |
+| Android | `./gradlew :LloydsWealthApp:testDebugUnitTest` (JDK 17) | `make run` (API `http://10.0.2.2:4010`, reports forced off) | `scripts/qa-android.sh` · `EXPECT=success scripts/qa-android.sh` |
 | iOS | `swift test --package-path LloydsWealthKit` · `make test` | `LLOYDS_DISABLE_FAILURE_REPORTS=1 make run` | `xcrun simctl io booted screenshot <file>.png` |
