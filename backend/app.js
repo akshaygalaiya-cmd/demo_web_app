@@ -2,18 +2,20 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { createKidDisclosure } from './kid-disclosure.js';
 import { ACCOUNTS, CLIENT, FUNDS, HOLDINGS, PAYMENTS, READY_TO_INVEST, totalWealthPence } from './data.js';
 
-export const RELEASE = '26.11';
+export const RELEASE = '26.12';
 const WEB_DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'dist');
 
 /**
  * Lloyds Wealth shared orders API. Every client (web, Android, iOS) talks to this
  * service; it is the only backend in the demo estate.
  */
-export function createApp({ serveWeb = true } = {}) {
+export function createApp({ serveWeb = true, disclosureTtlSeconds = Number(process.env.DISCLOSURE_TTL_SECONDS || 600) } = {}) {
   const app = express();
   const orders = [];
+  const kidDisclosure = createKidDisclosure({ ttlSeconds: disclosureTtlSeconds });
   app.use(express.json({ limit: '32kb' }));
   app.use((req, res, next) => {
     req.requestId = crypto.randomUUID();
@@ -53,6 +55,9 @@ export function createApp({ serveWeb = true } = {}) {
     if (amountPence > account.cashPence) {
       return res.status(422).json({ success: false, code: 'INSUFFICIENT_CASH', requestId: req.requestId, error: `Order exceeds the cash available in ${account.id}.` });
     }
+
+    const disclosureRejection = kidDisclosure.check({ ...body, amountPence }, fund, req.requestId);
+    if (disclosureRejection) return res.status(403).json(disclosureRejection);
 
     const order = {
       orderId: `ORD-${77120 + orders.length}`,
