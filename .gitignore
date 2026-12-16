@@ -1,0 +1,5 @@
+node_modules/
+web/dist/
+artifacts/
+fix-report.html
+.DS_Store

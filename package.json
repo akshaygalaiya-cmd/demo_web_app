@@ -1,0 +1,27 @@
+{
+  "name": "lloyds-wealth-demo",
+  "version": "26.12.1",
+  "private": true,
+  "type": "module",
+  "description": "Lloyds Wealth demo estate: shared orders API (backend) and mobile web client. Synthetic data.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev:web": "vite --config web/vite.config.js",
+    "build:web": "vite build --config web/vite.config.js",
+    "test": "node --test backend/test/*.test.js web/test/*.test.js",
+    "parity:contract": "node scripts/parity-contract.mjs",
+    "qa:web": "node scripts/qa-web.mjs",
+    "report": "node scripts/fix-report.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "playwright-core": "^1.49.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^5.4.11"
+  }
+}
