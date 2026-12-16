@@ -153,6 +153,31 @@ function More({ portfolio, reportsEnabled, onLogOff }) {
   );
 }
 
+function KidSheet({ kid, onConfirm, onCancel }) {
+  const [acknowledged, setAcknowledged] = useState(false);
+  const { disclosure } = kid;
+  return (
+    <div className="sheet-backdrop">
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="kid-title" data-testid="kid-sheet">
+        <h2 id="kid-title">Before you invest</h2>
+        <p>Please read the Key Information Document for {disclosure.fundName} before you place this order.</p>
+        <div className="card doc">
+          <span className="doc-icon" aria-hidden="true">📄</span>
+          <div><b>{disclosure.documentTitle}</b><small>Version {disclosure.kidVersion}</small></div>
+        </div>
+        <p className="muted">Risk indicator {disclosure.riskIndicator} of 7 · {disclosure.costsSummary}</p>
+        <label className="check">
+          <input type="checkbox" data-testid="kid-acknowledge" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} />
+          <span>I have read the Key Information Document</span>
+        </label>
+        {kid.expired && <p className="inline-error" role="alert" data-testid="kid-error">This document has been updated or has expired. Please review it again.</p>}
+        <button className="btn primary" data-testid="kid-confirm" disabled={!acknowledged || kid.busy} onClick={onConfirm}>Confirm and invest</button>
+        <button className="btn link" data-testid="kid-cancel" disabled={kid.busy} onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
 function ReviewOrder({ portfolio, funds, state, onConfirm, onBack, onDismiss }) {
   const ready = portfolio.readyToInvest;
   const fund = funds.find((candidate) => candidate.isin === ready.isin);
@@ -218,6 +243,7 @@ export default function App() {
   const [tab, setTab] = useState('home');
   const [route, setRoute] = useState('tabs');
   const [orderState, setOrderState] = useState({ busy: false });
+  const [kid, setKid] = useState(null);
   const [placed, setPlaced] = useState(null);
   const [toast, setToast] = useState('');
   const config = useMemo(() => reporterConfig({ env: import.meta.env, storage: window.localStorage, search: window.location.search }), []);
@@ -234,15 +260,20 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const confirm = async () => {
-    const order = portfolio.readyToInvest;
-    setOrderState({ busy: true });
+  const submit = async (order, disclosure) => {
     try {
-      const accepted = await placeOrder(order);
+      const accepted = await placeOrder(order, { disclosure });
+      setKid(null);
       setPlaced(accepted);
       setOrderState({ busy: false });
       setRoute('placed');
     } catch (error) {
+      if (error.kind === 'disclosure') {
+        setOrderState({ busy: false });
+        setKid({ order, disclosure: error.disclosure, expired: error.backendCode === 'DISCLOSURE_TOKEN_INVALID', busy: false });
+        return;
+      }
+      setKid(null);
       if (error.kind === 'invalid') { setOrderState({ busy: false, invalid: error.message }); return; }
       if (error.kind === 'unavailable') { setOrderState({ busy: false }); setToast('No connection. Try again.'); return; }
       console.error('[lloyds-wealth] order rejected', error.backendCode, error.backendRequestId);
@@ -252,11 +283,21 @@ export default function App() {
     }
   };
 
+  const confirm = () => {
+    setOrderState({ busy: true });
+    return submit({ ...portfolio.readyToInvest }, null);
+  };
+
   let body;
   if (!loggedOn || !portfolio) {
     body = <LogOn client={portfolio?.client} onLogOn={() => setLoggedOn(true)} />;
   } else if (route === 'review') {
-    body = <ReviewOrder portfolio={portfolio} funds={funds} state={orderState} onConfirm={confirm} onBack={() => { setRoute('tabs'); setOrderState({ busy: false }); }} onDismiss={() => setOrderState({ busy: false })} />;
+    body = (
+      <>
+        <ReviewOrder portfolio={portfolio} funds={funds} state={orderState} onConfirm={confirm} onBack={() => { setRoute('tabs'); setOrderState({ busy: false }); setKid(null); }} onDismiss={() => setOrderState({ busy: false })} />
+        {kid && <KidSheet key={kid.disclosure.token} kid={kid} onConfirm={() => { setKid({ ...kid, busy: true }); submit(kid.order, kid.disclosure); }} onCancel={() => setKid(null)} />}
+      </>
+    );
   } else if (route === 'placed') {
     body = <OrderPlaced order={placed} onDone={() => { setRoute('tabs'); setTab('home'); }} />;
   } else {
