@@ -94,6 +94,18 @@ small { display: block; color: var(--soft); font-size: 13px; }
 .error .actions .btn { padding: 10px; font-size: 14px; }
 .inline-error { color: var(--red); font-size: 14px; }
 
+/* KID sheet (CTL-WM-207 pre-trade disclosure) */
+.sheet-backdrop { position: fixed; inset: 0; z-index: 4; background: rgba(29, 29, 27, .45); display: flex; justify-content: center; align-items: flex-end; }
+.sheet { width: 100%; max-width: 430px; background: var(--page); border-radius: 20px 20px 0 0; padding: 10px 20px 24px; display: flex; flex-direction: column; gap: 12px; max-height: 92vh; overflow-y: auto; }
+.sheet .grabber { align-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--line); }
+.sheet h2 { font-size: 22px; letter-spacing: -.3px; }
+.sheet p { font-size: 15px; }
+.sheet .doc { display: flex; gap: 12px; align-items: center; }
+.sheet .doc-icon { font-size: 26px; }
+.sheet .doc b { font-size: 15px; }
+.sheet .check { display: flex; gap: 12px; align-items: center; font-size: 15px; font-weight: 600; padding: 4px 0; cursor: pointer; }
+.sheet .check input { width: 22px; height: 22px; accent-color: var(--brand); flex: none; }
+
 .placed { align-items: center; padding: 48px 16px 16px; gap: 12px; text-align: center; }
 .placed .card { width: 100%; text-align: left; }
 .tick { width: 72px; height: 72px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 36px; display: grid; place-items: center; }

@@ -74,6 +74,7 @@ try {
     await cancelPage.getByTestId('kid-sheet').waitFor();
     await cancelPage.getByTestId('kid-cancel').click();
     await cancelPage.getByTestId('kid-sheet').waitFor({ state: 'detached' });
+    await shot(cancelPage, '06-after-kid-cancel');
     const afterCount = (await (await fetch(`${main.base}/api/wealth/orders`)).json()).orders.length;
     const noError = (await cancelPage.getByTestId('order-error').count()) === 0;
     record('P2', 'Cancel at the KID step places nothing', before === afterCount && noError && cancelNetwork.length === 1, `orders ${before} → ${afterCount}, requests ${cancelNetwork.map((e) => e.status).join(',')}`);
@@ -91,7 +92,13 @@ try {
       await expiredPage.getByTestId('kid-error').waitFor({ timeout: 10000 });
       await shot(expiredPage, '05-expired-token-inline');
       const inlineOnly = (await expiredPage.getByTestId('order-error').count()) === 0;
-      record('P4', 'Expired disclosure token stays inline (not a platform failure)', inlineOnly, `${expiredNetwork.map((e) => `${e.status} ${e.code}`).join(' → ')}`);
+      const unticked = !(await expiredPage.getByTestId('kid-acknowledge').isChecked());
+      const inlineEvidence = expiredNetwork.map((e) => `${e.status} ${e.code}`).join(' → ');
+      await expiredPage.getByTestId('kid-acknowledge').click();
+      await expiredPage.getByTestId('kid-confirm').click();
+      await expiredPage.getByTestId('order-placed').waitFor({ timeout: 10000 });
+      await shot(expiredPage, '07-after-fresh-disclosure-order-placed');
+      record('P4', 'Expired disclosure token stays inline (not a platform failure)', inlineOnly && unticked, `${inlineEvidence} (inline, box unticked) · fresh token → ${expiredNetwork.at(-1).status}`);
     } finally {
       shortLived.server.close();
     }
