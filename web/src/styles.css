@@ -94,6 +94,17 @@ small { display: block; color: var(--soft); font-size: 13px; }
 .error .actions .btn { padding: 10px; font-size: 14px; }
 .inline-error { color: var(--red); font-size: 14px; }
 
+.sheet-backdrop { position: fixed; inset: 0; z-index: 4; background: rgba(29, 29, 27, .45); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: 100%; max-width: 430px; border-radius: var(--radius) var(--radius) 0 0; padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+.sheet h2 { font-size: 20px; }
+.sheet p { font-size: 14px; }
+.kid-doc { display: flex; gap: 10px; align-items: center; background: var(--page); border-radius: 12px; padding: 12px; }
+.kid-doc span { font-size: 22px; }
+.kid-doc b { display: block; font-size: 14px; }
+.kid-doc small { color: var(--soft); font-size: 12px; }
+.kid-check { display: flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 600; }
+.kid-check input { width: 20px; height: 20px; accent-color: var(--brand); }
+
 .placed { align-items: center; padding: 48px 16px 16px; gap: 12px; text-align: center; }
 .placed .card { width: 100%; text-align: left; }
 .tick { width: 72px; height: 72px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 36px; display: grid; place-items: center; }
