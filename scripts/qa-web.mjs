@@ -59,12 +59,15 @@ try {
   } else {
     await page.getByTestId('kid-sheet').waitFor({ timeout: 10000 });
     await shot(page, '03-kid-sheet');
+    await page.keyboard.press('Shift+Tab');
+    const focusContained = await page.evaluate(() => document.querySelector('.screen')?.hasAttribute('inert')
+      && !document.activeElement?.closest('.screen'));
     await page.getByTestId('kid-acknowledge').click();
     await page.getByTestId('kid-confirm').click();
     await page.getByTestId('order-placed').waitFor({ timeout: 10000 });
     await shot(page, '04-after-order-placed');
     const statuses = network.map((entry) => entry.status).join(' → ');
-    record('P1', 'Confirm → KID acknowledgement → order placed', statuses === '403 → 201', `${statuses} · ${await page.getByTestId('order-id').innerText()}`);
+    record('P1', 'Confirm → KID acknowledgement → order placed', statuses === '403 → 201' && focusContained, `${statuses} · ${await page.getByTestId('order-id').innerText()} · focus kept in sheet: ${focusContained}`);
 
     const cancelNetwork = [];
     const cancelPage = await openReview(browser, main.base, cancelNetwork);
