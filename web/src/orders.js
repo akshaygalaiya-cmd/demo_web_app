@@ -29,14 +29,14 @@ export class OrderError extends Error {
   }
 }
 
-const sameOrder = (a, b) => Boolean(a && b) && a.accountId === b.accountId && a.isin === b.isin && a.amountPence === b.amountPence;
-
 /**
  * The acknowledgement for `order`, using only the disclosure issued for that exact order
  * (account, ISIN, amount). Returns null for any other order so a token is never reused (P3).
  */
 export function kidAcknowledgementFor(order, issued) {
-  if (!issued || !sameOrder(order, issued.order) || issued.disclosure?.isin !== order.isin) return null;
+  const issuedFor = issued?.order;
+  if (!issuedFor || issuedFor.accountId !== order.accountId || issuedFor.isin !== order.isin || issuedFor.amountPence !== order.amountPence) return null;
+  if (issued.disclosure?.isin !== order.isin) return null;
   return { kidVersion: issued.disclosure.kidVersion, disclosureToken: issued.disclosure.token };
 }
 
