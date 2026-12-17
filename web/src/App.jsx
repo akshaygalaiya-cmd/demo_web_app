@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { placeOrder } from './orders.js';
+import { kidAcknowledgementFor, placeOrder } from './orders.js';
 import { reportFailure, reporterConfig, APP_VERSION } from './reporter.js';
 import { gbp, units } from './format.js';
 
@@ -153,13 +153,13 @@ function More({ portfolio, reportsEnabled, onLogOff }) {
   );
 }
 
-function ReviewOrder({ portfolio, funds, state, onConfirm, onBack, onDismiss }) {
+function ReviewOrder({ portfolio, funds, state, covered, onConfirm, onBack, onDismiss }) {
   const ready = portfolio.readyToInvest;
   const fund = funds.find((candidate) => candidate.isin === ready.isin);
   const account = portfolio.accounts.find((candidate) => candidate.id === ready.accountId);
   const estimate = Math.floor((ready.amountPence / fund.pricePence) * 100) / 100;
   return (
-    <div className="screen">
+    <div className="screen" inert={covered ? '' : undefined} aria-hidden={covered || undefined}>
       <div className="nav"><button className="back" data-testid="back" onClick={onBack}>‹ Home</button><b>Review order</b><span /></div>
       <section className="content plain">
         <div className="card fund">
@@ -194,6 +194,31 @@ function ReviewOrder({ portfolio, funds, state, onConfirm, onBack, onDismiss }) 
   );
 }
 
+function KidSheet({ kid, onToggle, onConfirm, onCancel }) {
+  const { disclosure } = kid;
+  return (
+    <div className="sheet-backdrop">
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="kid-title" data-testid="kid-sheet">
+        <span className="grabber" aria-hidden="true" />
+        <h2 id="kid-title">Before you invest</h2>
+        <p>Please read the Key Information Document for {disclosure.fundName} before you place this order.</p>
+        <div className="card doc">
+          <span className="doc-icon" aria-hidden="true">📄</span>
+          <div><b data-testid="kid-document">{disclosure.documentTitle}</b><small data-testid="kid-version">Version {disclosure.kidVersion}</small></div>
+        </div>
+        <p className="muted" data-testid="kid-risk">Risk indicator {disclosure.riskIndicator} of 7 · {disclosure.costsSummary}</p>
+        <label className="check">
+          <input type="checkbox" data-testid="kid-acknowledge" checked={kid.acknowledged} disabled={kid.busy} onChange={(event) => onToggle(event.target.checked)} />
+          <span>I have read the Key Information Document</span>
+        </label>
+        {kid.error && <p className="inline-error" role="alert" data-testid="kid-error">This document has been updated or has expired. Please review it again.</p>}
+        <button className="btn primary" data-testid="kid-confirm" disabled={!kid.acknowledged || kid.busy} onClick={onConfirm}>Confirm and invest</button>
+        <button className="btn link" data-testid="kid-cancel" disabled={kid.busy} onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
 function OrderPlaced({ order, onDone }) {
   return (
     <div className="screen placed" data-testid="order-placed">
@@ -219,6 +244,7 @@ export default function App() {
   const [route, setRoute] = useState('tabs');
   const [orderState, setOrderState] = useState({ busy: false });
   const [placed, setPlaced] = useState(null);
+  const [kid, setKid] = useState(null);
   const [toast, setToast] = useState('');
   const config = useMemo(() => reporterConfig({ env: import.meta.env, storage: window.localStorage, search: window.location.search }), []);
 
@@ -234,21 +260,49 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const fail = async (error, order) => {
+    if (error.kind === 'invalid') { setOrderState({ busy: false, invalid: error.message }); return; }
+    if (error.kind === 'unavailable') { setOrderState({ busy: false }); setToast('No connection. Try again.'); return; }
+    console.error('[lloyds-wealth] order rejected', error.backendCode, error.backendRequestId);
+    setOrderState({ busy: false, error });
+    const result = await reportFailure(error, order, { config, userAgent: navigator.userAgent });
+    if (result.reference) setOrderState((current) => ({ ...current, incident: result.reference }));
+  };
+
+  const accept = (order) => {
+    setKid(null);
+    setPlaced(order);
+    setOrderState({ busy: false });
+    setRoute('placed');
+  };
+
   const confirm = async () => {
     const order = portfolio.readyToInvest;
     setOrderState({ busy: true });
     try {
-      const accepted = await placeOrder(order);
-      setPlaced(accepted);
-      setOrderState({ busy: false });
-      setRoute('placed');
+      accept(await placeOrder(order));
     } catch (error) {
-      if (error.kind === 'invalid') { setOrderState({ busy: false, invalid: error.message }); return; }
-      if (error.kind === 'unavailable') { setOrderState({ busy: false }); setToast('No connection. Try again.'); return; }
-      console.error('[lloyds-wealth] order rejected', error.backendCode, error.backendRequestId);
-      setOrderState({ busy: false, error });
-      const result = await reportFailure(error, order, { config, userAgent: navigator.userAgent });
-      if (result.reference) setOrderState((current) => ({ ...current, incident: result.reference }));
+      if (error.kind === 'disclosure') {
+        setOrderState({ busy: false });
+        setKid({ order, disclosure: error.disclosure, acknowledged: false, error: false, busy: false });
+        return;
+      }
+      await fail(error, order);
+    }
+  };
+
+  const confirmKid = async () => {
+    const { order } = kid;
+    setKid((current) => ({ ...current, busy: true }));
+    try {
+      accept(await placeOrder(order, { kidAcknowledgement: kidAcknowledgementFor(order, kid) }));
+    } catch (error) {
+      if (error.kind === 'disclosure') {
+        setKid({ order, disclosure: error.disclosure, acknowledged: false, error: true, busy: false });
+        return;
+      }
+      setKid(null);
+      await fail(error, order);
     }
   };
 
@@ -256,7 +310,12 @@ export default function App() {
   if (!loggedOn || !portfolio) {
     body = <LogOn client={portfolio?.client} onLogOn={() => setLoggedOn(true)} />;
   } else if (route === 'review') {
-    body = <ReviewOrder portfolio={portfolio} funds={funds} state={orderState} onConfirm={confirm} onBack={() => { setRoute('tabs'); setOrderState({ busy: false }); }} onDismiss={() => setOrderState({ busy: false })} />;
+    body = (
+      <>
+        <ReviewOrder portfolio={portfolio} funds={funds} state={orderState} covered={Boolean(kid)} onConfirm={confirm} onBack={() => { setRoute('tabs'); setOrderState({ busy: false }); setKid(null); }} onDismiss={() => setOrderState({ busy: false })} />
+        {kid && <KidSheet kid={kid} onToggle={(acknowledged) => setKid((current) => ({ ...current, acknowledged }))} onConfirm={confirmKid} onCancel={() => setKid(null)} />}
+      </>
+    );
   } else if (route === 'placed') {
     body = <OrderPlaced order={placed} onDone={() => { setRoute('tabs'); setTab('home'); }} />;
   } else {
