@@ -153,13 +153,13 @@ function More({ portfolio, reportsEnabled, onLogOff }) {
   );
 }
 
-function ReviewOrder({ portfolio, funds, state, onConfirm, onBack, onDismiss }) {
+function ReviewOrder({ portfolio, funds, state, covered, onConfirm, onBack, onDismiss }) {
   const ready = portfolio.readyToInvest;
   const fund = funds.find((candidate) => candidate.isin === ready.isin);
   const account = portfolio.accounts.find((candidate) => candidate.id === ready.accountId);
   const estimate = Math.floor((ready.amountPence / fund.pricePence) * 100) / 100;
   return (
-    <div className="screen">
+    <div className="screen" inert={covered ? '' : undefined}>
       <div className="nav"><button className="back" data-testid="back" onClick={onBack}>‹ Home</button><b>Review order</b><span /></div>
       <section className="content plain">
         <div className="card fund">
@@ -207,7 +207,7 @@ function KidSheet({ kid, onAcknowledge, onConfirm, onCancel }) {
         </div>
         <p className="muted">Risk indicator {disclosure.riskIndicator} of 7 · {disclosure.costsSummary}</p>
         <label className="check">
-          <input type="checkbox" data-testid="kid-acknowledge" checked={kid.acknowledged} disabled={kid.busy} onChange={(event) => onAcknowledge(event.target.checked)} />
+          <input type="checkbox" data-testid="kid-acknowledge" autoFocus checked={kid.acknowledged} disabled={kid.busy} onChange={(event) => onAcknowledge(event.target.checked)} />
           <span>I have read the Key Information Document</span>
         </label>
         {kid.expired && <p className="inline-error" role="alert" data-testid="kid-error">This document has been updated or has expired. Please review it again.</p>}
@@ -303,7 +303,7 @@ export default function App() {
   } else if (route === 'review') {
     body = (
       <>
-        <ReviewOrder portfolio={portfolio} funds={funds} state={orderState} onConfirm={confirm} onBack={() => { setRoute('tabs'); setOrderState({ busy: false }); setKid(null); }} onDismiss={() => setOrderState({ busy: false })} />
+        <ReviewOrder portfolio={portfolio} funds={funds} state={orderState} covered={Boolean(kid)} onConfirm={confirm} onBack={() => { setRoute('tabs'); setOrderState({ busy: false }); setKid(null); }} onDismiss={() => setOrderState({ busy: false })} />
         {kid && <KidSheet kid={kid} onAcknowledge={(acknowledged) => setKid({ ...kid, acknowledged })} onConfirm={confirmKid} onCancel={() => setKid(null)} />}
       </>
     );
