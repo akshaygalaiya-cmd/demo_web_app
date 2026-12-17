@@ -23,10 +23,14 @@ async function startApi(options) {
 
 async function openReview(browser, base, network) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  page.on('request', (request) => {
+    if (request.url().includes('/api/lloyds/wealth/error')) network.push({ status: 0, code: 'FAILURE_REPORT', requestId: '' });
+  });
   page.on('response', async (response) => {
     if (response.url().endsWith('/api/wealth/orders') && response.request().method() === 'POST') {
       const body = await response.json().catch(() => ({}));
-      network.push({ status: response.status(), code: body.code || (body.success ? 'ACCEPTED' : ''), requestId: body.requestId });
+      const sent = response.request().postDataJSON() || {};
+      network.push({ status: response.status(), code: body.code || (body.success ? 'ACCEPTED' : ''), requestId: body.requestId, token: body.disclosure?.token, sentToken: sent.kidAcknowledgement?.disclosureToken });
     }
   });
   await page.goto(`${base}/?reports=off`);
@@ -64,7 +68,8 @@ try {
     await page.getByTestId('order-placed').waitFor({ timeout: 10000 });
     await shot(page, '04-after-order-placed');
     const statuses = network.map((entry) => entry.status).join(' → ');
-    record('P1', 'Confirm → KID acknowledgement → order placed', statuses === '403 → 201', `${statuses} · ${await page.getByTestId('order-id').innerText()}`);
+    const tokenFromThisResponse = network[1]?.sentToken === network[0]?.token;
+    record('P1', 'Confirm → KID acknowledgement → order placed', statuses === '403 → 201' && tokenFromThisResponse, `${statuses} · ${await page.getByTestId('order-id').innerText()}`);
 
     const cancelNetwork = [];
     const cancelPage = await openReview(browser, main.base, cancelNetwork);
@@ -74,6 +79,7 @@ try {
     await cancelPage.getByTestId('kid-sheet').waitFor();
     await cancelPage.getByTestId('kid-cancel').click();
     await cancelPage.getByTestId('kid-sheet').waitFor({ state: 'detached' });
+    await shot(cancelPage, '06-kid-cancelled');
     const afterCount = (await (await fetch(`${main.base}/api/wealth/orders`)).json()).orders.length;
     const noError = (await cancelPage.getByTestId('order-error').count()) === 0;
     record('P2', 'Cancel at the KID step places nothing', before === afterCount && noError && cancelNetwork.length === 1, `orders ${before} → ${afterCount}, requests ${cancelNetwork.map((e) => e.status).join(',')}`);
@@ -91,7 +97,9 @@ try {
       await expiredPage.getByTestId('kid-error').waitFor({ timeout: 10000 });
       await shot(expiredPage, '05-expired-token-inline');
       const inlineOnly = (await expiredPage.getByTestId('order-error').count()) === 0;
-      record('P4', 'Expired disclosure token stays inline (not a platform failure)', inlineOnly, `${expiredNetwork.map((e) => `${e.status} ${e.code}`).join(' → ')}`);
+      const unticked = !(await expiredPage.getByTestId('kid-acknowledge').isChecked()) && await expiredPage.getByTestId('kid-confirm').isDisabled();
+      const freshToken = expiredNetwork.length === 2 && Boolean(expiredNetwork[1].token) && expiredNetwork[1].token !== expiredNetwork[0].token;
+      record('P4', 'Expired disclosure token stays inline (not a platform failure)', inlineOnly && unticked && freshToken && expiredNetwork[1].code === 'DISCLOSURE_TOKEN_INVALID', `${expiredNetwork.map((e) => `${e.status} ${e.code}`).join(' → ')} · box unticked ${unticked} · fresh token ${freshToken}`);
     } finally {
       shortLived.server.close();
     }

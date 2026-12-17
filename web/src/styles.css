@@ -102,3 +102,14 @@ small { display: block; color: var(--soft); font-size: 13px; }
 .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--soft); }
 .tabbar button.active { color: var(--brand); font-weight: 700; }
 .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 5; }
+
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(29, 29, 27, .45); display: flex; align-items: flex-end; justify-content: center; z-index: 4; }
+.sheet { width: 100%; max-width: 430px; background: var(--page); border-radius: 20px 20px 0 0; padding: 10px 20px 24px; display: flex; flex-direction: column; gap: 12px; }
+.sheet .grabber { width: 40px; height: 5px; border-radius: 3px; background: var(--line); align-self: center; margin-bottom: 4px; }
+.sheet h2 { font-size: 22px; letter-spacing: -.3px; }
+.sheet p { font-size: 15px; }
+.doc { display: flex; align-items: center; gap: 12px; }
+.doc-icon { font-size: 26px; }
+.doc b { font-size: 14px; }
+.check { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; padding: 6px 0; cursor: pointer; }
+.check input { width: 22px; height: 22px; accent-color: var(--brand); flex: none; }
