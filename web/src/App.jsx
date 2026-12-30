@@ -153,13 +153,13 @@ function More({ portfolio, reportsEnabled, onLogOff }) {
   );
 }
 
-function ReviewOrder({ portfolio, funds, state, onConfirm, onBack, onDismiss }) {
+function ReviewOrder({ portfolio, funds, state, inert, onConfirm, onBack, onDismiss }) {
   const ready = portfolio.readyToInvest;
   const fund = funds.find((candidate) => candidate.isin === ready.isin);
   const account = portfolio.accounts.find((candidate) => candidate.id === ready.accountId);
   const estimate = Math.floor((ready.amountPence / fund.pricePence) * 100) / 100;
   return (
-    <div className="screen">
+    <div className="screen" inert={inert ? '' : undefined}>
       <div className="nav"><button className="back" data-testid="back" onClick={onBack}>‹ Home</button><b>Review order</b><span /></div>
       <section className="content plain">
         <div className="card fund">
@@ -313,7 +313,7 @@ export default function App() {
   } else if (route === 'review') {
     body = (
       <>
-        <ReviewOrder portfolio={portfolio} funds={funds} state={orderState} onConfirm={confirm} onBack={() => { setRoute('tabs'); setOrderState({ busy: false }); }} onDismiss={() => setOrderState({ busy: false })} />
+        <ReviewOrder portfolio={portfolio} funds={funds} state={orderState} inert={Boolean(kid)} onConfirm={confirm} onBack={() => { setRoute('tabs'); setOrderState({ busy: false }); }} onDismiss={() => setOrderState({ busy: false })} />
         {kid && <KidSheet kid={kid} onAcknowledge={(acknowledged) => setKid((current) => ({ ...current, acknowledged }))} onConfirm={confirmKid} onCancel={() => setKid(null)} />}
       </>
     );
