@@ -26,9 +26,10 @@ async function openReview(browser, base, network) {
   page.on('response', async (response) => {
     if (response.url().endsWith('/api/wealth/orders') && response.request().method() === 'POST') {
       const body = await response.json().catch(() => ({}));
-      network.push({ status: response.status(), code: body.code || (body.success ? 'ACCEPTED' : ''), requestId: body.requestId });
+      network.push({ status: response.status(), code: body.code || (body.success ? 'ACCEPTED' : ''), requestId: body.requestId, sent: response.request().postDataJSON(), token: body.disclosure?.token });
     }
   });
+  page.on('request', (request) => { if (request.url().includes('/api/lloyds/wealth/error')) network.push({ report: request.url() }); });
   await page.goto(`${base}/?reports=off`);
   await page.getByTestId('log-on').click();
   await page.getByTestId('review-order').waitFor();
@@ -59,12 +60,18 @@ try {
   } else {
     await page.getByTestId('kid-sheet').waitFor({ timeout: 10000 });
     await shot(page, '03-kid-sheet');
+    const sheetText = await page.getByTestId('kid-sheet').innerText();
+    const disabledUntilTicked = await page.getByTestId('kid-confirm').isDisabled();
     await page.getByTestId('kid-acknowledge').click();
     await page.getByTestId('kid-confirm').click();
     await page.getByTestId('order-placed').waitFor({ timeout: 10000 });
     await shot(page, '04-after-order-placed');
     const statuses = network.map((entry) => entry.status).join(' → ');
-    record('P1', 'Confirm → KID acknowledgement → order placed', statuses === '403 → 201', `${statuses} · ${await page.getByTestId('order-id').innerText()}`);
+    const [first, second] = network;
+    const { kidAcknowledgement, ...resubmitted } = second?.sent || {};
+    const identical = JSON.stringify(resubmitted) === JSON.stringify(first?.sent) && kidAcknowledgement?.disclosureToken === first?.token && kidAcknowledgement?.kidVersion === '2026-11';
+    const copy = ['Before you invest', 'Version 2026-11', 'Risk indicator 5 of 7', 'I have read the Key Information Document', 'Confirm and invest', 'Cancel'].every((text) => sheetText.includes(text));
+    record('P1', 'Confirm → KID acknowledgement → order placed', statuses === '403 → 201' && identical && copy && disabledUntilTicked, `${statuses} · ${await page.getByTestId('order-id').innerText()} · identical order + kidAcknowledgement ${identical} · sheet copy ${copy} · confirm disabled until ticked ${disabledUntilTicked}`);
 
     const cancelNetwork = [];
     const cancelPage = await openReview(browser, main.base, cancelNetwork);
@@ -91,7 +98,10 @@ try {
       await expiredPage.getByTestId('kid-error').waitFor({ timeout: 10000 });
       await shot(expiredPage, '05-expired-token-inline');
       const inlineOnly = (await expiredPage.getByTestId('order-error').count()) === 0;
-      record('P4', 'Expired disclosure token stays inline (not a platform failure)', inlineOnly, `${expiredNetwork.map((e) => `${e.status} ${e.code}`).join(' → ')}`);
+      const unticked = !(await expiredPage.getByTestId('kid-acknowledge').isChecked());
+      const freshToken = expiredNetwork[1]?.token && expiredNetwork[1].token !== expiredNetwork[0]?.token;
+      const noReport = !expiredNetwork.some((entry) => entry.report);
+      record('P4', 'Expired disclosure token stays inline (not a platform failure)', inlineOnly && unticked && freshToken && noReport, `${expiredNetwork.map((e) => `${e.status} ${e.code}`).join(' → ')} · unticked ${unticked} · fresh token ${Boolean(freshToken)} · no report ${noReport}`);
     } finally {
       shortLived.server.close();
     }
